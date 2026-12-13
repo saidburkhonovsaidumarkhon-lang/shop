@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Магазин</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root { color-scheme: light dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 12px 12px 90px;
+    font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--tg-theme-bg-color, #fff);
+    color: var(--tg-theme-text-color, #111);
+  }
+  h1 { font-size: 22px; margin: 4px 4px 14px; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .card {
+    background: var(--tg-theme-secondary-bg-color, #f2f2f2);
+    border-radius: 14px; padding: 10px; display: flex; flex-direction: column;
+  }
+  .pic { font-size: 54px; text-align: center; padding: 14px 0; }
+  .name { font-weight: 600; font-size: 15px; }
+  .desc { font-size: 13px; color: var(--tg-theme-hint-color, #888); margin: 2px 0 8px; flex: 1; }
+  .price { font-size: 15px; margin-bottom: 8px; }
+  button.add, .qty button {
+    border: 0; border-radius: 10px; font-size: 15px; cursor: pointer;
+    background: var(--tg-theme-button-color, #2481cc);
+    color: var(--tg-theme-button-text-color, #fff);
+  }
+  button.add { padding: 10px; width: 100%; }
+  .qty { display: flex; align-items: center; justify-content: space-between; }
+  .qty button { width: 40px; height: 36px; font-size: 20px; }
+  .row { display: flex; justify-content: space-between; align-items: center; padding: 10px 4px; border-bottom: 1px solid var(--tg-theme-secondary-bg-color, #eee); }
+  label { display: block; font-size: 13px; color: var(--tg-theme-hint-color, #888); margin: 12px 4px 4px; }
+  input, textarea {
+    width: 100%; padding: 12px; font-size: 16px; border-radius: 10px; border: 1px solid transparent;
+    background: var(--tg-theme-secondary-bg-color, #f2f2f2); color: var(--tg-theme-text-color, #111);
+  }
+  input:focus, textarea:focus { outline: 2px solid var(--tg-theme-button-color, #2481cc); }
+  .total { font-size: 18px; font-weight: 600; margin: 14px 4px; }
+  .err { color: #d33; font-size: 13px; margin: 6px 4px; min-height: 16px; }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script>
+const tg = window.Telegram.WebApp;
+tg.ready(); tg.expand();
+
+// ====== ТОВАРЫ: замените на свои ======
+const PRODUCTS = [
+  { id: 1, name: "Товар 1", price: 490,  desc: "Короткое описание", emoji: "🧴" },
+  { id: 2, name: "Товар 2", price: 1290, desc: "Короткое описание", emoji: "🎧" },
+  { id: 3, name: "Товар 3", price: 790,  desc: "Короткое описание", emoji: "🕯️" },
+  { id: 4, name: "Товар 4", price: 2450, desc: "Короткое описание", emoji: "👜" },
+];
+const CURRENCY = "₽";
+// =======================================
+
+const cart = {};
+let view = "catalog";
+const app = document.getElementById("app");
+
+const money = n => n.toLocaleString("ru-RU") + " " + CURRENCY;
+const count = () => Object.values(cart).reduce((a, b) => a + b, 0);
+const total = () => PRODUCTS.reduce((s, p) => s + p.price * (cart[p.id] || 0), 0);
+
+function change(id, d) {
+  cart[id] = Math.max(0, (cart[id] || 0) + d);
+  if (!cart[id]) delete cart[id];
+  tg.HapticFeedback && tg.HapticFeedback.selectionChanged();
+  render();
+}
+
+function render() {
+  view === "catalog" ? renderCatalog() : renderCheckout();
+  updateButtons();
+}
+
+function renderCatalog() {
+  app.innerHTML = `<h1>Каталог</h1><div class="grid">` + PRODUCTS.map(p => {
+    const q = cart[p.id] || 0;
+    return `<div class="card">
+      <div class="pic">${p.emoji}</div>
+      <div class="name">${p.name}</div>
+      <div class="desc">${p.desc}</div>
+      <div class="price">${money(p.price)}</div>
+      ${q ? `<div class="qty"><button onclick="change(${p.id},-1)">−</button><b>${q}</b><button onclick="change(${p.id},1)">+</button></div>`
+          : `<button class="add" onclick="change(${p.id},1)">В корзину</button>`}
+    </div>`;
+  }).join("") + `</div>`;
+}
+
+function renderCheckout() {
+  const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
+  const items = PRODUCTS.filter(p => cart[p.id]);
+  app.innerHTML = `<h1>Оформление заказа</h1>` +
+    items.map(p => `<div class="row"><span>${p.namfunction renderCheckout() {
+  const u = tg.initDataUnsafe && tg.initDataUnsafe.user;
+  const items = PRODUCTS.filter(p => cart[p.id]);
+  app.innerHTML = `<h1>Оформление заказа</h1>` +
+    items.map(p => `<div class="row"><span>${p.name} × ${cart[p.id]}</span><b>${money(p.price * cart[p.id])}</b></div>`).join("") +
+    `<div class="total">Итого: ${money(total())}</div>
+    <label>Имя</label><input id="name" value="${u ? (u.first_name || "") : ""}" autocomplete="name">
+    <label>Телефон</label><input id="phone" type="tel" placeholder="+7 ___ ___ __ __" autocomplete="tel">
+    <label>Адрес доставки или «самовывоз»</label><input id="address" autocomplete="street-address">
+    <label>Комментарий (необязательно)</label><textarea id="comment" rows="2"></textarea>
+    <div class="err" id="err"></div>`;
+}
+
+function updateButtons() {
+  if (view === "catalog") {
+    tg.BackButton.hide();
+    if (count()) { tg.MainButton.setText(`Корзина · ${money(total())}`); tg.MainButton.show(); }
+    else tg.MainButton.hide();
+  } else {
+    tg.BackButton.show();
+    tg.MainButton.setText("Оформить заказ"); tg.MainButton.show();
+  }
+}
+
+tg.MainButton.onClick(() => {
+  if (view === "catalog") { view = "checkout"; render(); return; }
+  const v = id => document.getElementById(id).value.trim();
+  const phone = v("phone"), address = v("address"), name = v("name");
+  if (!name || phone.replace(/\D/g, "").length < 10 || !address) {
+    document.getElementById("err").textContent = "Заполните имя, телефон и адрес";
+    tg.HapticFeedback && tg.HapticFeedback.notificationOccurred("error");
+    return;
+  }
+  const order = {
+    items: PRODUCTS.filter(p => cart[p.id]).map(p => ({ name: p.name, qty: cart[p.id], price: p.price })),
+    total: total(), name, phone, address, comment: v("comment"),
+  };
+  tg.sendData(JSON.stringify(order));
+});
+
+tg.BackButton.onClick(() => { view = "catalog"; render(); });
+
+render();
+</script>
+</body>
+</html>
